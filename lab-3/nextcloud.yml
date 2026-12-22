@@ -4,6 +4,8 @@ metadata:
   name: nextcloud-secret
 type: Opaque
 stringData:
+  POSTGRES_USER: nc_user
+  POSTGRES_PASSWORD: "pg-local-3-demo"
   NEXTCLOUD_ADMIN_PASSWORD: "nc-local-3-demo"
 ---
 apiVersion: apps/v1
@@ -28,10 +30,6 @@ spec:
             - name: http
               containerPort: 80
           envFrom:
-            - configMapRef:
-                name: postgres-configmap
-            - secretRef:
-                name: postgres-secret
             - configMapRef:
                 name: nextcloud-configmap
             - secretRef:

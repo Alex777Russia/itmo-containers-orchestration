@@ -7,8 +7,8 @@
 ## Изменения манифестов
 
 - `POSTGRES_USER` и `POSTGRES_PASSWORD` перенесены из ConfigMap в [pg_secret.yml](pg_secret.yml). В [pg_configmap.yml](pg_configmap.yml) осталось имя базы.
-- Переменные Nextcloud вынесены в [nextcloud_configmap.yml](nextcloud_configmap.yml). Пароль администратора хранится в Secret в [nextcloud.yml](nextcloud.yml).
-- Оба приложения получают параметры подключения к БД из общих ConfigMap и Secret через `envFrom`.
+- В [nextcloud_configmap.yml](nextcloud_configmap.yml) указаны адрес PostgreSQL и имя базы (`POSTGRES_DB`). В `nextcloud-secret` в [nextcloud.yml](nextcloud.yml) хранятся `POSTGRES_USER`, `POSTGRES_PASSWORD` и пароль администратора Nextcloud.
+- Через `envFrom` Nextcloud подключает только `nextcloud-configmap` и `nextcloud-secret`. При смене имени базы, логина или пароля обновите значения в ресурсах обоих приложений.
 - Для Nextcloud добавлены `livenessProbe` — проверка TCP-порта 80, и `readinessProbe` — HTTP-запрос `/status.php`. `startupProbe` даёт приложению до 10 минут на запуск.
 - PostgreSQL доступен через [pg_service.yml](pg_service.yml) внутри кластера. Для Nextcloud создан Service типа NodePort.
 - Зафиксированы версии образов, заданы ограничения CPU и памяти.

@@ -5,6 +5,7 @@ metadata:
 data:
   NEXTCLOUD_UPDATE: "1"
   ALLOW_EMPTY_PASSWORD: "yes"
+  POSTGRES_DB: nextcloud
   POSTGRES_HOST: postgres-service
   NEXTCLOUD_TRUSTED_DOMAINS: "127.0.0.1 localhost"
   NEXTCLOUD_ADMIN_USER: artem
