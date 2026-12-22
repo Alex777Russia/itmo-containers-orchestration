@@ -75,5 +75,18 @@ curl -fsS http://127.0.0.1:8000/profiles
 
 ## Скриншоты
 
-После запуска сохранить в `screenshots/` два скриншота: состояние ресурсов
-и лог init-контейнера, затем ответы API после расчёта профиля.
+Оба Deployment готовы (`1/1`), Pod находятся в состоянии `Running`, а том
+PostgreSQL привязан (`Bound`). Init-контейнер создал таблицу и вывел `schema is ready`.
+
+![Ресурсы Kubernetes и лог init-контейнера](screenshots/kubernetes.png)
+
+Swagger показывает доступные маршруты API.
+
+![Маршруты API в Swagger](screenshots/profiles1.png)
+
+Запрос `GET /` в Swagger вернул HTTP 200.
+
+![Ответ HTTP 200 на GET /](screenshots/profiles.png)
+
+При проверке через терминал `GET /profiles` вернул сохранённый профиль
+`experiment_runs.csv` с 8 строками и 5 колонками.
