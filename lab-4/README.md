@@ -2,7 +2,7 @@
 
 ## Сервис
 
-`dataset-profiler` из ЛР №1 и №2 считает описательные статистики по CSV и
+[`dataset-profiler`](../lab2/app/main.py) из ЛР №1 и №2 считает описательные статистики по CSV и
 сохраняет результаты в PostgreSQL. В Kubernetes приложение и PostgreSQL
 запускаются в двух Deployment. Схема БД применяется init-контейнером из той же
 пары файлов `init.sh` и `001_schema.sql`, которая использовалась в Compose.
@@ -12,7 +12,7 @@
 - [pg_configmap.yml](pg_configmap.yml) задаёт адрес БД, порт, имя базы и пользователя.
 - [pg_deployment.yml](pg_deployment.yml), [pg_service.yml](pg_service.yml) и
   [pg_pvc.yml](pg_pvc.yml) запускают PostgreSQL с постоянным томом и дают приложению адрес `postgres:5432`.
-- [profiler_deployment.yml](profiler_deployment.yml) запускает свой образ,
+- [profiler_deployment.yml](profiler_deployment.yml) запускает образ из [Dockerfile ЛР №2](../lab2/Dockerfile),
   монтирует CSV в `/data` и дожидается завершения init-контейнера. Readiness вызывает `/health`, который проверяет соединение с БД. Liveness проверяет TCP-порт API.
 - [profiler_service.yml](profiler_service.yml) даёт доступ к API внутри кластера.
 - Пароль БД передаётся через Secret. Скрипт, SQL и демонстрационный CSV
@@ -31,10 +31,8 @@ minikube image build -t dataset-profiler:lab4 ./lab2
 
 kubectl --context=minikube create namespace lab4
 
-read -rs POSTGRES_PASSWORD
-kubectl --context=minikube -n lab4 create secret generic profiler-db-secret \
-  --from-literal=POSTGRES_PASSWORD="$POSTGRES_PASSWORD"
-unset POSTGRES_PASSWORD
+openssl rand -hex 24 | tr -d '\n' | kubectl --context=minikube -n lab4 \
+  create secret generic profiler-db-secret --from-file=POSTGRES_PASSWORD=/dev/stdin
 
 kubectl --context=minikube -n lab4 create configmap profiler-db-init \
   --from-file=init.sh=lab2/init/init.sh \
@@ -56,11 +54,9 @@ kubectl --context=minikube -n lab4 logs deployment/profiler -c init-schema
 kubectl --context=minikube -n lab4 port-forward service/profiler 8000:8000
 ```
 
-После команды `read` нужно ввести учебный пароль для новой базы.
-
 ## Проверки
 
-В другом терминале:
+HTTP-запросы к сервису через port-forward.
 
 ```bash
 curl -fsS http://127.0.0.1:8000/health
@@ -69,9 +65,10 @@ curl -fsS http://127.0.0.1:8000/datasets/experiment_runs.csv/profile
 curl -fsS http://127.0.0.1:8000/profiles
 ```
 
-Ожидается, что `/health` вернёт успешный ответ, `/datasets` покажет
-`experiment_runs.csv`, а `/profiles` после вычисления статистик вернёт
-сохранённый профиль. Лог init-контейнера должен содержать `schema is ready`.
+Все четыре запроса вернули HTTP 200. `/health` подтвердил доступность БД,
+`/datasets` вернул `experiment_runs.csv`, а запрос профилирования рассчитал
+статистики по 8 строкам и 5 колонкам. `/profiles` вернул сохранённый результат
+из PostgreSQL.
 
 ## Скриншоты
 
@@ -87,6 +84,3 @@ Swagger показывает доступные маршруты API.
 Запрос `GET /` в Swagger вернул HTTP 200.
 
 ![Ответ HTTP 200 на GET /](screenshots/profiles.png)
-
-При проверке через терминал `GET /profiles` вернул сохранённый профиль
-`experiment_runs.csv` с 8 строками и 5 колонками.
