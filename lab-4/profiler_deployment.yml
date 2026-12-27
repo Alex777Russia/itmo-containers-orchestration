@@ -1,0 +1,74 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: profiler
+  labels:
+    app.kubernetes.io/part-of: dataset-profiler
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: profiler-api
+  template:
+    metadata:
+      labels:
+        app: profiler-api
+        app.kubernetes.io/part-of: dataset-profiler
+        app.kubernetes.io/component: api
+    spec:
+      initContainers:
+        - name: init-schema
+          image: postgres:16.6
+          command: ["/bin/sh", "/init.sh"]
+          envFrom:
+            - configMapRef:
+                name: profiler-db-config
+            - secretRef:
+                name: profiler-db-secret
+          volumeMounts:
+            - name: init
+              mountPath: /init.sh
+              subPath: init.sh
+              readOnly: true
+            - name: init
+              mountPath: /schema.sql
+              subPath: schema.sql
+              readOnly: true
+      containers:
+        - name: profiler
+          image: dataset-profiler:lab4
+          imagePullPolicy: Never
+          command: ["python", "-m", "uvicorn"]
+          args: ["app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+          envFrom:
+            - configMapRef:
+                name: profiler-db-config
+            - secretRef:
+                name: profiler-db-secret
+          env:
+            - name: DATA_DIR
+              value: /data
+          ports:
+            - name: http
+              containerPort: 8000
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 3
+          livenessProbe:
+            tcpSocket:
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          volumeMounts:
+            - name: datasets
+              mountPath: /data
+              readOnly: true
+      volumes:
+        - name: init
+          configMap:
+            name: profiler-db-init
+        - name: datasets
+          configMap:
+            name: profiler-datasets
