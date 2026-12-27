@@ -22,9 +22,9 @@ spec:
           command: ["/bin/sh", "/init.sh"]
           envFrom:
             - configMapRef:
-                name: profiler-db-config
+                name: profiler-config
             - secretRef:
-                name: profiler-db-secret
+                name: profiler-secret
           volumeMounts:
             - name: init
               mountPath: /init.sh
@@ -42,9 +42,9 @@ spec:
           args: ["app.main:app", "--host", "0.0.0.0", "--port", "8000"]
           envFrom:
             - configMapRef:
-                name: profiler-db-config
+                name: profiler-config
             - secretRef:
-                name: profiler-db-secret
+                name: profiler-secret
           env:
             - name: DATA_DIR
               value: /data

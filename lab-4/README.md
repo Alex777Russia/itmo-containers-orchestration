@@ -9,13 +9,17 @@
 
 ## Манифесты
 
-- [pg_configmap.yml](pg_configmap.yml) задаёт адрес БД, порт, имя базы и пользователя.
+- PostgreSQL получает имя базы из `profiler-db-config` ([pg_configmap.yml](pg_configmap.yml)),
+  а имя пользователя и пароль из `profiler-db-secret`.
+- Приложение и init-контейнер `init-schema` получают адрес, порт и имя базы из
+  `profiler-config` ([profiler_configmap.yml](profiler_configmap.yml)), а имя пользователя
+  и пароль из `profiler-secret`.
 - [pg_deployment.yml](pg_deployment.yml), [pg_service.yml](pg_service.yml) и
   [pg_pvc.yml](pg_pvc.yml) запускают PostgreSQL с постоянным томом и дают приложению адрес `postgres:5432`.
 - [profiler_deployment.yml](profiler_deployment.yml) запускает образ из [Dockerfile ЛР №2](../lab2/Dockerfile),
   монтирует CSV в `/data` и дожидается завершения init-контейнера. Readiness вызывает `/health`, который проверяет соединение с БД. Liveness проверяет TCP-порт API.
 - [profiler_service.yml](profiler_service.yml) даёт доступ к API внутри кластера.
-- Пароль БД передаётся через Secret. Скрипт, SQL и демонстрационный CSV
+- Скрипт, SQL и демонстрационный CSV
   загружаются в ConfigMap из каталога `lab2/` при запуске.
 - У обоих Deployment есть дополнительные лейблы `app.kubernetes.io/part-of`
   и `app.kubernetes.io/component`.
@@ -24,6 +28,9 @@
 
 Команды выполняются из корня репозитория, где есть каталоги `lab2/` и `lab-4/`.
 Используется Minikube с драйвером Docker и StorageClass по умолчанию.
+При первом запуске генерируем один пароль для обоих Secret. Имя базы в обеих
+ConfigMap и учётные данные в обоих Secret должны совпадать. Если том PostgreSQL
+уже содержит данные, используйте действующий пароль вместо генерации нового.
 
 ```bash
 minikube start --driver=docker
@@ -31,8 +38,14 @@ minikube image build -t dataset-profiler:lab4 ./lab2
 
 kubectl --context=minikube create namespace lab4
 
-openssl rand -hex 24 | tr -d '\n' | kubectl --context=minikube -n lab4 \
-  create secret generic profiler-db-secret --from-file=POSTGRES_PASSWORD=/dev/stdin
+db_password=$(openssl rand -hex 24)
+for secret in profiler-db-secret profiler-secret; do
+  printf '%s' "$db_password" | kubectl --context=minikube -n lab4 \
+    create secret generic "$secret" \
+    --from-literal=POSTGRES_USER=profiler \
+    --from-file=POSTGRES_PASSWORD=/dev/stdin
+done
+unset db_password
 
 kubectl --context=minikube -n lab4 create configmap profiler-db-init \
   --from-file=init.sh=lab2/init/init.sh \
@@ -47,7 +60,8 @@ kubectl --context=minikube -n lab4 apply \
 kubectl --context=minikube -n lab4 rollout status deployment/postgres --timeout=5m
 
 kubectl --context=minikube -n lab4 apply \
-  -f lab-4/profiler_deployment.yml -f lab-4/profiler_service.yml
+  -f lab-4/profiler_configmap.yml -f lab-4/profiler_deployment.yml \
+  -f lab-4/profiler_service.yml
 kubectl --context=minikube -n lab4 rollout status deployment/profiler --timeout=5m
 kubectl --context=minikube -n lab4 get deploy,pods,svc,configmap,secret,pvc
 kubectl --context=minikube -n lab4 logs deployment/profiler -c init-schema
